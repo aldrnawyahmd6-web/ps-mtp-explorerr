@@ -155,6 +155,7 @@ def main():
                       'assets/fonts/Urbanist-Regular.ttf','assets/fonts/Urbanist-OFL.txt']
     source_inputs += [p.relative_to(ROOT).as_posix() for p in sorted((ROOT/'third_party/dr_libs').iterdir()) if p.is_file()]
     source_inputs += [path.relative_to(ROOT).as_posix() for path in sorted(bearssl.rglob('*')) if path.is_file()]
+    existing_source_inputs = [p for p in source_inputs if (ROOT/p).is_file()]
     report = {'release': RELEASE, 'app_version': app_version, 'production': args.production, 'diagnostic_logging': not args.production, 'diagnostic_build': None if args.production else args.diagnostic_build, 'user_output_file_mode': '0666', 'user_output_directory_mode': '0777', 'usb_mount_permissions_authoritative': True, 'android_mtp_descriptor_identification': True, 'experimental': not args.production, 'hardware_tested': False, 'usb_tests_enabled': True, 'shutdown_build': '20261028-lifecycle-1.02', 'shutdown_source_baseline': '20261027-startup-repair-r2', 'persistent_shutdown_journal': not args.production, 'native_orbis_signal_handlers': True, 'credential_snapshot_experiment': False, 'filesystem_access_profile': 'console-tested-libjbc-kernel-copy',
               'phone_upload': True, 'upload_max_file_bytes': (2**64-1)//8, 'large_phone_upload': True, 'large_upload_requires_partial64_and_size64': True, 'large_upload_sentinel_header': True, 'large_transfer_hardware_tested': False, 'pretransfer_space_check': True, 'verification_status_only': True, 'layered_system_chimes': True, 'diagnostic_render_reentry_guard': True, 'render_timing_committed_before_logging': True, 'fullscreen_settings': True, 'sort_picker': True, 'qwerty_keyboard': True, 'controller_glyphs': True, 'audio_system_main_stereo': True, 'copy_reserve_bytes': 0, 'copy_destination_prefill': False, 'copy_source_content_passes': 1, 'copy_destination_hash_passes': 0,
               'live_transfer_speed':True,'recent_window_eta':True,'direct_pkg_install':True,'phone_pkg_staging':True,'phone_install_modes':['fast','phone-direct'],'phone_install_default':'fast','optional_phone_installer_transport':'loopback-http','direct_phone_staging_copy':False,'phone_direct_boost_chunk_bytes':1048576,'phone_direct_compat_chunk_bytes':262144,'phone_direct_compat_queue_slots':2,'phone_direct_boost_queue_slots':4,'phone_direct_source_readers':1,'phone_direct_max_pipeline_buffer_bytes':16777216,'phone_direct_boost_uses_saved_setting':True,'phone_direct_large_rejection_fallback':'before-data-only','direct_phone_external_server_required':False,'direct_phone_network_apis_optional':True,'installer_loopback_only':False,'installer_network_required':False,'installer_transport':'native-storage','saved_pkg_retained':False,'phone_install_copy_cleanup_after_success':True,'phone_install_copy_cleanup_after_failure':True,'persistent_paste_slot':True,'non_pkg_properties_only':True,'mtp_session_reopen_recovery':True,'quick_copy_verification':True,'live_directory_refresh':True,'new_folder':True,'settings_disabled':True,'installer_source_preserved':True,
@@ -166,7 +167,7 @@ def main():
                   'include/orbis/UserService.h', 'include/orbis/AppInstUtil.h', 'include/orbis/_types/appinst_util.h', 'include/orbis/Sysmodule.h', 'include/orbis/SystemService.h', 'include/orbis/_types/sysmodule.h',
                   'include/orbis/_types/kernel.h', 'include/sys/stat.h', 'include/bits/stat.h', 'include/sys/statfs.h', 'include/bits/statfs.h', 'include/fcntl.h', 'include/bits/fcntl.h', 'include/unistd.h', 'include/bits/alltypes.h', 'include/stb/stb_image.h', 'include/stb/stb_truetype.h', 'lib/crt1.o', 'lib/libc.a',
                   'lib/libkernel.so', 'lib/libSceAudioOut.so', 'lib/libSceVideoOut.so', 'lib/libSceGnmDriver.so', 'lib/libScePad.so', 'lib/libSceUserService.so', 'lib/libSceSysmodule.so', 'lib/libSceSystemService.so', 'link.x']},
-              'sources_sha256': {p: sha(ROOT/p) for p in source_inputs}, 'steps': []}
+              'sources_sha256': {p: sha(ROOT/p) for p in existing_source_inputs}, 'steps': []}
     env = os.environ.copy()
     env['OO_PS4_TOOLCHAIN'] = str(sdk)
     # PkgTool targets netcoreapp3.0. Use installed .NET 9 locally without modifying it.
@@ -239,7 +240,7 @@ def main():
     for header_dir in archive_headers:
         flags += ['-isystem', str(header_dir)]
     objects = []
-    active_sources = [s for s in SOURCES if not args.production or s not in ('src/browser.c','src/diagnostic.c')] + qr_sources
+    active_sources = [s for s in SOURCES if (not args.production or s not in ('src/browser.c','src/diagnostic.c')) and (ROOT/s).is_file()] + [s for s in qr_sources if (ROOT/s).is_file()]
     report['compiled_sources'] = active_sources
     report['stack_protection'] = {
         'flag': '-fstack-protector-strong',
