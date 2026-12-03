@@ -74,6 +74,22 @@ def sha(path):
             digest.update(chunk)
     return digest.hexdigest()
 
+def prepare_sdk_compat(output):
+    compat_dir = output / 'sdk-compat'
+    (compat_dir / 'sys').mkdir(parents=True, exist_ok=True)
+    (compat_dir / 'sys' / 'stdint.h').write_text('#pragma once\n#include <stdint.h>\n', encoding='ascii')
+    compat_header = compat_dir / 'psmtp_sdk_compat.h'
+    compat_header.write_text(
+        '#pragma once\n'
+        '#ifndef _PSMTP_U_SHORT_DEFINED\n'
+        '#define _PSMTP_U_SHORT_DEFINED\n'
+        'typedef unsigned short u_short;\n'
+        'typedef unsigned int u_int;\n'
+        '#endif\n',
+        encoding='ascii',
+    )
+    return compat_dir, compat_header
+
 def embed_https_roots(output):
     bundle = ROOT / HTTPS_ROOTS
     if sha(bundle) != HTTPS_ROOTS_SHA256:
@@ -142,6 +158,7 @@ def main():
     is_zig = Path(cc[0]).stem.lower() == 'zig'
     output = Path(args.output).resolve()
     output.mkdir(parents=True, exist_ok=True)
+    compat_dir, compat_header = prepare_sdk_compat(output)
     embed()
     embed_https_roots(output)
     source_inputs=(SOURCES+['tools/build_ps4.py','tools/ps4_runtime.py','tools/package_identity.py','distribution/LICENSES.txt','src/ps4/link.x','src/ps4/font_data.inc','src/ps4/reference_assets.inc','assets/reference/icon0.png','assets/reference/provenance.json','assets/fonts/NotoSans-Light.ttf','assets/fonts/OFL.txt']+[p.relative_to(ROOT).as_posix() for p in sorted((ROOT/'assets/icons').iterdir()) if p.is_file()]+[p.relative_to(ROOT).as_posix() for p in sorted((ROOT/'include').rglob('*.h'))]+
@@ -210,7 +227,8 @@ def main():
     report['compiler_version'] = run('compiler version',cc+['--version']).strip()
     report['compiler_sha256'] = sha(cc[0]) if Path(cc[0]).is_file() else None
     flags = ['-target', target, '-std=c99', '-D_POSIX_C_SOURCE=200809L', '-DPSMTP_EXPERIMENTAL_PS4_USB=1',
-             '-nostdinc', '-I'+str(ROOT/'include'), '-isystem', str(bearssl/'inc'), '-isystem', str(ROOT/'third_party/qrcodegen'), '-isystem', str(sdk/'include'),
+             '-nostdinc', '-include', str(compat_header), '-isystem', str(compat_dir),
+             '-I'+str(ROOT/'include'), '-isystem', str(bearssl/'inc'), '-isystem', str(ROOT/'third_party/qrcodegen'), '-isystem', str(sdk/'include'),
              '-isystem', str(sdk/'include/orbis/_types'), '-isystem', str(sdk/'include/stb'), '-fPIC', '-funwind-tables',
              '-fshort-wchar', '-fstack-protector-strong', '-Wall', '-Wextra', '-Werror', '-O2']
     if args.firebase_database_url:
