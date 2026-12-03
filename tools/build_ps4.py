@@ -65,8 +65,14 @@ def package_version():
     return native
 
 def sha(path):
+    digest = hashlib.sha256()
     with Path(path).open('rb') as source:
-        return hashlib.file_digest(source,'sha256').hexdigest()
+        while True:
+            chunk = source.read(65536)
+            if not chunk:
+                break
+            digest.update(chunk)
+    return digest.hexdigest()
 
 def embed_https_roots(output):
     bundle = ROOT / HTTPS_ROOTS
