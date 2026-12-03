@@ -81,10 +81,27 @@ def prepare_sdk_compat(output):
     compat_header = compat_dir / 'psmtp_sdk_compat.h'
     compat_header.write_text(
         '#pragma once\n'
+        '#ifndef _PSMTP_SDK_COMPAT_H\n'
+        '#define _PSMTP_SDK_COMPAT_H\n'
         '#ifndef _PSMTP_U_SHORT_DEFINED\n'
         '#define _PSMTP_U_SHORT_DEFINED\n'
         'typedef unsigned short u_short;\n'
         'typedef unsigned int u_int;\n'
+        '#endif\n'
+        '#ifndef ORBIS_SYSMODULE_RANDOM\n'
+        '#define ORBIS_SYSMODULE_RANDOM 0x0099\n'
+        '#endif\n'
+        '#include <orbis/libkernel.h>\n'
+        '#include <orbis/Net.h>\n'
+        '#include <orbis/NetCtl.h>\n'
+        '#include <orbis/Sysmodule.h>\n'
+        '#define sceKernelGetModuleList(...) ((sceKernelGetModuleList(__VA_ARGS__)), 0)\n'
+        '#define sceKernelGetModuleInfo(...) ((sceKernelGetModuleInfo(__VA_ARGS__)), 0)\n'
+        '#define sceNetCtlInit(...) ((sceNetCtlInit(__VA_ARGS__)), 0)\n'
+        '#define sceNetCtlTerm() ((void)0)\n'
+        '#define sceNetPoolCreate(...) ((sceNetPoolCreate(__VA_ARGS__)), 1)\n'
+        'static inline int _psmtp_sdk_net_init_wrapper(void) { sceNetInit(); return 0; }\n'
+        '#define sceNetInit _psmtp_sdk_net_init_wrapper\n'
         '#endif\n',
         encoding='ascii',
     )
@@ -227,10 +244,10 @@ def main():
     report['compiler_version'] = run('compiler version',cc+['--version']).strip()
     report['compiler_sha256'] = sha(cc[0]) if Path(cc[0]).is_file() else None
     flags = ['-target', target, '-std=c99', '-D_POSIX_C_SOURCE=200809L', '-DPSMTP_EXPERIMENTAL_PS4_USB=1',
-             '-nostdinc', '-include', str(compat_header), '-isystem', str(compat_dir),
+             '-nostdinc', '-isystem', str(compat_dir),
              '-I'+str(ROOT/'include'), '-isystem', str(bearssl/'inc'), '-isystem', str(ROOT/'third_party/qrcodegen'), '-isystem', str(sdk/'include'),
-             '-isystem', str(sdk/'include/orbis/_types'), '-isystem', str(sdk/'include/stb'), '-fPIC', '-funwind-tables',
-             '-fshort-wchar', '-fstack-protector-strong', '-Wall', '-Wextra', '-Werror', '-O2']
+             '-isystem', str(sdk/'include/orbis/_types'), '-isystem', str(sdk/'include/stb'), '-include', str(compat_header),
+             '-fPIC', '-funwind-tables', '-fshort-wchar', '-fstack-protector-strong', '-Wall', '-Wextra', '-Werror', '-O2']
     if args.firebase_database_url:
         base = args.firebase_database_url.rstrip('/')
         if not re.fullmatch(r'https://[A-Za-z0-9-]+(?:\.[A-Za-z0-9-]+)*\.(?:firebaseio\.com|firebasedatabase\.app)', base):
@@ -415,7 +432,7 @@ def package(sdk, output, run, report, archive_notices):
         elif sha(stage/name)!=sha(extracted/'uroot'/name):
             raise SystemExit('PKG round-trip mismatch: '+name)
     report['identity_validation'] = validate_package_identity(pkg,read_sfo(extracted/'uroot/sce_sys/param.sfo'))
-    report['dialog_controls_validation'] = validate_dialog_controls(read_sfo(extracted/'uroot/sce_sys/param.sfo'))
+    report['dialog_controls_validation'] = validate_dialog_controls(read_sfo(extracted/'uroot/sce_sys/param.io'))
     report['package'] = {'content_id': CONTENT_ID, 'title_id': TITLE_ID,
         'sha256': sha(pkg), 'bytes': pkg.stat().st_size,
         'payload_sha256':{p:sha(extracted/'uroot'/p) for p in payloads},
