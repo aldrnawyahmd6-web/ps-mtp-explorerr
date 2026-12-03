@@ -13,6 +13,7 @@
 #include "exit.h"
 #include "lifecycle.h"
 #include "psmtp/version.h"
+#include "avatar_user.h"
 #ifndef PSMTP_PRODUCTION
 #include "psmtp/log_paths.h"
 #endif
@@ -2169,12 +2170,29 @@ static void activate_local(psmtp_local_browser *local) {
     if(app.paste_path[0] && !app.paste_pending) {app.paste_path[0]=0;return;}
     snprintf(app.status,sizeof(app.status),rc?"Could not open device (error %d). Reconnect and retry.":"X opens folders and file details. Left switches devices.",local->error);
 }
+static void install_avatar_from_local(psmtp_local_browser *local) {
+    char chosen[512];
+    chosen[0]='\0';
+    if(local && local->count && !local->entries[local->selected].folder) {
+        size_t nlen=strlen(local->entries[local->selected].name);
+        if(nlen>=4 && !strcasecmp(local->entries[local->selected].name+nlen-4,".png")) {
+            snprintf(chosen,sizeof(chosen),"%s/%s",local->path,local->entries[local->selected].name);
+        }
+    }
+    if(chosen[0]) {
+        (void)psmtp_avatar_install_user(chosen,app.status,sizeof(app.status));
+    } else {
+        (void)psmtp_avatar_quick_install(app.status,sizeof(app.status));
+    }
+    copy_checkpoint();
+}
 static void local_step(psmtp_local_browser *local,uint32_t buttons) {
     if(app.exit_requested)return;
     int rc;size_t stride=app.list_view?1:4,page=app.list_view?16:12;size_t step=buttons&ORBIS_PAD_BUTTON_L1?page:buttons&ORBIS_PAD_BUTTON_LEFT?1:stride;
     if(buttons&(ORBIS_PAD_BUTTON_UP|ORBIS_PAD_BUTTON_L1|ORBIS_PAD_BUTTON_LEFT)) local->selected=step>local->selected?0:local->selected-step;
     step=buttons&ORBIS_PAD_BUTTON_R1?page:buttons&ORBIS_PAD_BUTTON_RIGHT?1:stride;
     if((buttons&(ORBIS_PAD_BUTTON_DOWN|ORBIS_PAD_BUTTON_R1|ORBIS_PAD_BUTTON_RIGHT)) && local->count) local->selected=step>local->count-1-local->selected?local->count-1:local->selected+step;
+    if(buttons&ORBIS_PAD_BUTTON_R2) {install_avatar_from_local(local);return;}
     if(buttons&ORBIS_PAD_BUTTON_TRIANGLE) {char path[PSMTP_LOCAL_PATH];strcpy(path,local->path);rc=psmtp_local_load(local,path);local_result(rc,local);strcpy(app.status,rc?"Refresh failed. Check the device and retry.":"Folder refreshed.");}
     if(buttons&ORBIS_PAD_BUTTON_CIRCLE) {
         if(!strcmp(local->path,local->root)) {app.drawer=1;app.locations.selected=app.locations.active;}
