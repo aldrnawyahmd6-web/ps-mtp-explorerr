@@ -13,7 +13,11 @@ jobs:
     runs-on: ubuntu-latest
     container:
       image: openorbisofficial/toolchain:latest
+      options: --user root
     steps:
+      - name: Fix workspace permissions
+        run: chmod -R 777 /__w || true
+
       - name: Checkout repository
         uses: actions/checkout@v4
 
