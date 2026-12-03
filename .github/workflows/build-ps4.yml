@@ -1,0 +1,53 @@
+name: Build PS4 PKG
+
+on:
+  workflow_dispatch:
+  push:
+    branches: [ main, master ]
+
+permissions:
+  contents: read
+
+jobs:
+  build-ps4:
+    runs-on: ubuntu-latest
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v4
+
+      - name: Install build tools
+        run: |
+          sudo apt-get update
+          sudo apt-get install -y --no-install-recommends \
+            clang lld llvm curl ca-certificates unzip python3
+
+      - name: Setup OpenOrbis PS4 Toolchain
+        run: |
+          mkdir -p .tools/sdk/OpenOrbis
+          if [ -n "${{ secrets.OPENORBIS_SDK_URL }}" ]; then
+            curl -fsSL "${{ secrets.OPENORBIS_SDK_URL }}" -o /tmp/oo_sdk.zip
+            unzip -q /tmp/oo_sdk.zip -d /tmp/oo_extracted
+            SDK_SRC=$(find /tmp/oo_extracted -maxdepth 3 -name "link.x" -exec dirname {} \; | head -n 1)
+            cp -r "$SDK_SRC"/. .tools/sdk/OpenOrbis/PS4Toolchain/
+          else
+            echo "Set OPENORBIS_SDK_URL secret or adjust SDK path in workflow."
+            exit 1
+          fi
+
+      - name: Build and package PS4 PKG
+        run: |
+          python3 tools/build_ps4.py \
+            --sdk .tools/sdk/OpenOrbis/PS4Toolchain \
+            --experimental-usb \
+            --package \
+            --output build-ps4
+
+      - name: Upload PKG artifact
+        uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: ps4-pkg
+          path: |
+            build-ps4/*.pkg
+            build-ps4/build-report.json
+          if-no-files-found: warn
