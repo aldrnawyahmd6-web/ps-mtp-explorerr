@@ -32,10 +32,24 @@ jobs:
             exit 1
           fi
 
+      - name: Locate OpenOrbis SDK
+        run: |
+          env | grep -i -E "orbis|ps4|sdk|oo_" || true
+          ls -la /usr/local /opt / 2>/dev/null || true
+          find / -name "stdio.h" 2>/dev/null | grep -i -E "orbis|ps4|toolchain|oo" || true
+
       - name: Build and package PS4 PKG
         run: |
+          SDK_DIR="/usr/local/OpenOrbis/PS4Toolchain"
+          if [ ! -f "$SDK_DIR/include/stdio.h" ]; then
+            FOUND_STDIO=$(find / -path "*/include/stdio.h" 2>/dev/null | grep -i -E "orbis|ps4|toolchain" | head -n 1 || true)
+            if [ -n "$FOUND_STDIO" ]; then
+              SDK_DIR=$(dirname "$(dirname "$FOUND_STDIO")")
+            fi
+          fi
+          echo "Using SDK_DIR=$SDK_DIR"
           python3 tools/build_ps4.py \
-            --sdk /usr/local/OpenOrbis/PS4Toolchain \
+            --sdk "$SDK_DIR" \
             --experimental-usb \
             --package \
             --output build-ps4
