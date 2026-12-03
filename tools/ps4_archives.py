@@ -5,6 +5,7 @@ from pathlib import Path
 import os
 import shutil
 import subprocess
+import sys
 import tarfile
 import urllib.request
 
@@ -28,6 +29,18 @@ SOURCES = {
 }
 
 
+def _safe_extract_tar(archive, destination):
+    if sys.version_info >= (3, 12):
+        archive.extractall(destination, filter='data')
+        return
+    base = Path(destination).resolve()
+    for member in archive.getmembers():
+        resolved = (base / member.name).resolve()
+        if resolved != base and base not in resolved.parents:
+            raise RuntimeError(f'Unsafe archive path: {member.name}')
+    archive.extractall(destination)
+
+
 def _source(cache, name):
     directory, repo, tag, digest, notice = SOURCES[name]
     packed = cache / f'{name}-{tag or "1.0.8"}.tar.gz'
@@ -45,7 +58,7 @@ def _source(cache, name):
     source = cache / directory
     if not (source / '.psmtp-source').is_file():
         with tarfile.open(packed) as archive:
-            archive.extractall(cache, filter='data')
+            _safe_extract_tar(archive, cache)
         (source / '.psmtp-source').write_text(digest, encoding='ascii')
     notices = (source / notice).read_bytes()
     if name == 'xz':
